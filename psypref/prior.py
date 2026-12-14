@@ -40,9 +40,13 @@ def _shape_moments(w_minus: np.ndarray, w_plus: np.ndarray) -> dict:
 
 
 def _weight_moments(m: dict, peak_range=None, level=None) -> tuple[np.ndarray, np.ndarray]:
-    """Mean and covariance of ``a w_minus + b w_plus``, with both peaks at ``level`` or log-uniform in ``peak_range``."""
+    """Mean and covariance of ``a w_minus + b w_plus``, with both peaks log-uniform in ``peak_range``.
+
+    At a ``level`` the weights are those of the shapes with both peaks at 1, as in the paper: the fixed-level design sets
+    the peaks itself and bounds the weights to +-5, which weights in Nm would exceed.
+    """
     if level is not None:
-        a1, a2 = float(level), float(level) ** 2
+        a1 = a2 = 1.0
     else:
         a1, a2 = _loguniform_moments(*peak_range)
     mu = a1 * (m["m_minus"] + m["m_plus"])
@@ -140,7 +144,10 @@ class Prior:
 
     @classmethod
     def from_moments(cls, mu, sigma, peak_range=None, level=None, *, limit=None, width: float = 1.0, generic=None) -> "Prior":
-        """A prior you already have: the mean and covariance of the ProMP weights."""
+        """A prior you already have: the mean and covariance of the ProMP weights.
+
+        The weights are in Nm. With ``level`` they describe the shape only, for curves with both peaks at 1.
+        """
         return cls(mu, sigma, peak_range=peak_range, level=level, limit=limit, width=width, generic=generic)
 
     def widened(self, width: float) -> "Prior":

@@ -9,7 +9,7 @@ also the largest assumption. All numbers below come from simulated users (the pa
 | Peaks that must stay fixed | `Prior.from_walking(level=12.0)` | Only the shape is optimized |
 | Curves of your own, with both directions | `Prior.from_curves(curves, peak_range=(3, 12))` | Only their shapes count, the peaks come from the range |
 | Curves of your own, one direction, or torques you trust | `Prior.from_curves(curves, limit=40.0)` | The curves count as they are |
-| A mean and covariance of the weights | `Prior.from_moments(mu, sigma, peak_range=(3, 12))` | |
+| A mean and covariance of the weights | `Prior.from_moments(mu, sigma, peak_range=(3, 12))` | Weights in Nm; with `level`, weights of shapes with both peaks at 1 |
 
 Curves have 101 points over the gait cycle, with flexion torque positive.
 

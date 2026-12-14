@@ -121,6 +121,47 @@ def test_closed_form_is_close_to_the_paper_prior():
     assert np.abs(p.sigma - np.cov(w, rowvar=False)).max() < 0.03 * np.abs(p.sigma).max()
 
 
+@needs_logs
+@pytest.mark.parametrize("subject", ["AB30", "AB31", "AB32", "AB33", "AB34"])
+def test_walking_prior_at_a_level_is_the_paper_prior(subject):
+    from prompref.experiment.amp_free import fixed_level_space
+
+    with np.load(OUT / "icorr" / "amp_free" / f"fold-loso-{subject}.npz") as z:
+        paper = fixed_level_space(z["w_minus"], z["w_plus"], 12.0)
+    p = Prior.from_walking(level=12.0, leave_out=subject)
+    assert np.allclose(p.mu, paper.normalization.mu, rtol=0, atol=1e-9)
+    assert np.allclose(p.sigma, paper.normalization.sigma, rtol=1e-4, atol=1e-9)
+
+
+def _own_curves(n: int = 60) -> np.ndarray:
+    x = np.linspace(0, 2 * np.pi, 101)
+    rng = np.random.default_rng(0)
+    return np.array([np.sin(x + rng.normal(0, 0.15)) * rng.uniform(5, 9) for _ in range(n)])
+
+
+@pytest.mark.parametrize("make", [Prior.from_walking, lambda **kw: Prior.from_curves(_own_curves(), **kw)],
+                         ids=["from_walking", "from_curves"])
+def test_a_level_only_scales_the_curves(make):
+    """At a fixed level only the shape is tuned: the same answers give the same shapes at every level."""
+    low, high = PsyPref(make(level=1.0), seed=4), PsyPref(make(level=12.0), seed=4)
+    for answer in ("A", "B", "B"):
+        for x, y in zip(low.ask(), high.ask()):
+            assert np.allclose(12.0 * x, y, rtol=0, atol=1e-6)
+        low.tell(answer)
+        high.tell(answer)
+    assert np.allclose(12.0 * low.identified(), high.identified(), rtol=0, atol=1e-6)
+
+
+@pytest.mark.parametrize("make", [Prior.from_walking, lambda **kw: Prior.from_curves(_own_curves(), **kw)],
+                         ids=["from_walking", "from_curves"])
+def test_the_weight_bounds_do_not_cut_a_prior_at_a_level(make):
+    space = make(level=12.0)._space()
+    rng = np.random.default_rng(0)
+    for z in [np.zeros(8), *rng.standard_normal((200, 8))]:
+        w = space.normalization.to_w(space.clip_to_search_region(z))
+        assert np.array_equal(space.design.project(w), w)
+
+
 def test_session_beats_generic_assistance():
     preferred = demo_profile("AB30")
     prior = Prior.from_walking(peak_range=(3, 12), leave_out="AB30")
@@ -181,9 +222,7 @@ def test_more_weights(n_weights):
 
 
 def test_prior_from_own_curves():
-    x = np.linspace(0, 2 * np.pi, 101)
-    rng = np.random.default_rng(0)
-    curves = np.array([np.sin(x + rng.normal(0, 0.15)) * rng.uniform(5, 9) for _ in range(60)])
+    curves = _own_curves()
     shaped = Prior.from_curves(curves, peak_range=(3, 12))
     assert shaped.peak_range == (3.0, 12.0) and shaped.generic.shape == (101,)
     as_is = Prior.from_curves(np.maximum(curves, 0.0), limit=12.0)
